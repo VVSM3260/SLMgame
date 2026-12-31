@@ -1,0 +1,294 @@
+<!-- SLM EDITOR'S DESK: paste everything into the HTML panel of CodePen -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #dfe6f0; color: #1b2540; font-family: "Segoe UI", Roboto, Arial, sans-serif; line-height: 1.5; }
+  .sd { max-width: 760px; margin: 0 auto; padding: 24px 14px 40px; }
+  .sd header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  .sd .brand { font: 700 22px Georgia, serif; margin: 0; }
+  .sd .score { font-weight: 600; }
+  .sd .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; list-style: none; padding: 0; margin: 12px 0 18px; }
+  .sd .steps li { border-top: 5px solid #aebbd0; padding-top: 5px; font-size: 14px; color: #4a5875; }
+  .sd .steps li.on { border-color: #1f4fbf; color: #1b2540; font-weight: 600; }
+  .sd .steps li.past { border-color: #1b2540; }
+  .sd .page { background: #fff; padding: 30px 32px; min-height: 420px; box-shadow: 0 2px 10px rgba(27,37,64,.18); border-left: 3px solid #d6453d; }
+  .sd h2 { font: 700 28px/1.25 Georgia, serif; margin: 0 0 8px; }
+  .sd h2:focus { outline: none; }
+  .sd p { margin: 0 0 16px; }
+  .sd .count { color: #4a5875; font-size: 15px; margin-bottom: 6px; }
+  .sd .item { font: 21px/1.45 Georgia, serif; background: #f0f4fb; padding: 18px 20px; margin: 0 0 16px; }
+  .sd .options { display: grid; gap: 10px; }
+  .sd .options.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sd button { font: 600 16px/1.4 "Segoe UI", Roboto, Arial, sans-serif; border: 1.5px solid #1b2540; border-radius: 5px; background: #fff; color: #1b2540; padding: 12px 16px; text-align: left; cursor: pointer; }
+  .sd button:hover:enabled { background: #e8eefb; }
+  .sd button:focus-visible { outline: 3px solid #f0a500; outline-offset: 2px; }
+  .sd button:disabled { cursor: default; color: #5a6782; border-color: #b4bfd2; }
+  .sd button.go { background: #1f4fbf; border-color: #1f4fbf; color: #fff; }
+  .sd button.go:hover { background: #173d97; }
+  .sd button.right:disabled { background: #dff3e6; border-color: #14733c; color: #0d5229; }
+  .sd button.wrong:disabled, .sd button.oops { background: #fde8e6; border-color: #c2342c; color: #8f211b; }
+  .sd .feedback { min-height: 28px; margin: 16px 0; }
+  .sd .feedback b.good { color: #14733c; }
+  .sd .feedback b.bad { color: #b52a22; }
+  .sd ol.outline { padding: 0; margin: 0 0 20px; list-style: none; border-top: 1px solid #c5cfdf; }
+  .sd ol.outline li { border-bottom: 1px solid #c5cfdf; padding: 7px 4px; min-height: 39px; display: flex; gap: 12px; font-family: Georgia, serif; }
+  .sd ol.outline span { color: #4a5875; min-width: 18px; }
+  .sd .stamp { display: inline-block; font: 700 24px Georgia, serif; border: 4px double currentColor; padding: 8px 18px; transform: rotate(-4deg); margin: 8px 0 22px; color: #14733c; }
+  .sd .stamp.redo { color: #b52a22; }
+  .sd .review { padding-left: 20px; margin: 0 0 20px; }
+  .sd .review li { margin-bottom: 10px; }
+  @media (max-width: 560px) {
+    .sd .page { padding: 22px 18px; }
+    .sd h2 { font-size: 24px; }
+    .sd .item { font-size: 18px; padding: 14px; }
+    .sd .steps li { font-size: 12px; }
+    .sd .options.parts { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+
+<div class="sd">
+  <header>
+    <p class="brand" id="sdTitle"></p>
+    <div class="score" id="sdScore"></div>
+  </header>
+  <ol class="steps" id="sdSteps"></ol>
+  <main class="page" id="sdPage"></main>
+</div>
+
+<script>
+(function () {
+  /* ================= EDIT THIS PART ================= */
+  const TITLE = "SLM Editor's Desk";
+  const PASS_MARK = 80; // percentage needed to publish
+
+  // Round 1: write the parts in the correct order
+  const UNIT_ORDER = [
+    "Instructional Objectives", "Learning Outcomes", "Introduction", "Main Content",
+    "Summary", "Glossary", "Terminal Questions", "Bibliography"
+  ];
+
+  // Round 2: level = level of the verb, ceiling = highest level allowed
+  const LEVELS = ["", "Remember", "Understand", "Apply", "Analyse", "Evaluate", "Create"];
+  const VERBS = [
+    { verb: "Define",        level: 1, ceiling: 2 },
+    { verb: "Summarise",     level: 2, ceiling: 2 },
+    { verb: "Calculate",     level: 3, ceiling: 2 },
+    { verb: "Explain",       level: 2, ceiling: 3 },
+    { verb: "Justify",       level: 5, ceiling: 3 },
+    { verb: "Differentiate", level: 4, ceiling: 4 },
+    { verb: "Design",        level: 6, ceiling: 4 },
+    { verb: "Evaluate",      level: 5, ceiling: 5 }
+  ];
+
+  // Round 3: the FIRST option is always the correct one (the game shuffles them)
+  const LINES = [
+    { draft: "It is to be noted that the data is required to be cleaned by the analyst.",
+      options: ["The analyst must clean the data.", "The data must be cleaned by the analyst.", "It is noted that data cleaning is required."],
+      why: "Active voice names who does the action, and it is easier to follow." },
+    { draft: "Learners will understand marketing.",
+      options: ["Explain the four Ps of marketing with examples.", "Know everything important about marketing.", "Be aware of marketing and its many uses."],
+      why: "An outcome needs an action verb that can be observed and assessed." },
+    { draft: "Utilise the aforementioned methodology to ascertain the cost.",
+      options: ["Use this method to find the cost.", "Employ the said methodology for cost ascertainment.", "Utilise the above methodology to ascertain cost."],
+      why: "Learners study SLM on their own, so plain words help them move faster." },
+    { draft: "Inventory is important. Many companies have it.",
+      options: ["A medical shop keeps extra stock so that it does not run out.", "Inventory is very important, and most companies have a lot of it.", "Inventory matters greatly in many industries all over the world."],
+      why: "A concrete, everyday example teaches more than a general claim." },
+    { draft: "This topic is very difficult, and most students fail to understand it.",
+      options: ["Let us take this topic one step at a time.", "This topic is difficult, so read it many times.", "Most students find this topic hard to learn."],
+      why: "SLM replaces the teacher, so its tone should guide and encourage." }
+  ];
+
+  // Round 4: match each extract to its place in the unit
+  const PLACES = ["Learning Outcome", "Glossary", "Keywords", "Self-Assessment Question", "Terminal Question", "Pause and Think"];
+  const EXTRACTS = [
+    { text: "At the end of this unit, you will be able to describe the stages of the product life cycle.", place: "Learning Outcome", why: "It states what the learner can do after studying the unit." },
+    { text: "Lead time: the time between placing an order and receiving it.", place: "Glossary", why: "It gives a technical term from the unit with its meaning." },
+    { text: "product life cycle stages examples; PLC marketing strategy", place: "Keywords", why: "These are search phrases that help learners find more on the topic. They carry no definitions." },
+    { text: "Sales peak in the ______ stage of the product life cycle. (Answer: maturity)", place: "Self-Assessment Question", why: "It is a quick check with an answer, placed close to the content." },
+    { text: "Discuss the four stages of the product life cycle in detail, with a suitable example for each. (10 marks)", place: "Terminal Question", why: "It is a longer question that covers the unit as a whole, so it comes at the end." },
+    { text: "Stop for a minute. Which product in your home has almost disappeared from the shops? Why?", place: "Pause and Think", why: "It invites personal reflection in the middle of reading, with no single right answer." }
+  ];
+  /* ============== END OF EDITING PART ============== */
+
+  const $ = id => document.getElementById(id);
+  const page = $("sdPage");
+  const ROUNDS = ["Build", "Verbs", "Rewrite", "Place"];
+  const TOTAL = UNIT_ORDER.length + VERBS.length + LINES.length + EXTRACTS.length;
+  let points, mistakes, round;
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function shuffle(list) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function status() {
+    $("sdScore").textContent = round ? "Score: " + points + " / " + TOTAL : "";
+    $("sdSteps").replaceChildren(...ROUNDS.map((name, i) =>
+      el("li", i + 1 === round ? "on" : i + 1 < round ? "past" : "", (i + 1) + ". " + name)));
+  }
+  function heading(text) {
+    const h = el("h2", "", text);
+    h.tabIndex = -1;
+    page.replaceChildren(h);
+    h.focus({ preventScroll: true });
+  }
+  function goButton(text, action) {
+    const b = el("button", "go", text);
+    b.type = "button";
+    b.addEventListener("click", action);
+    return b;
+  }
+  function feedbackBox() {
+    const f = el("div", "feedback");
+    f.setAttribute("role", "status");
+    return f;
+  }
+  function tell(box, good, text) {
+    box.replaceChildren(el("b", good ? "good" : "bad", good ? "Correct. " : "Not quite. "), text);
+  }
+
+  /* ---------- Start ---------- */
+  function start() {
+    points = 0; mistakes = []; round = 0;
+    status();
+    heading("A draft SLM unit has landed on your desk");
+    page.append(
+      el("p", "", "You are the editor. The draft has jumbled parts, wrong verbs, heavy sentences, and misplaced extracts. Fix it in four short rounds."),
+      el("p", "", "Only your first try counts. Score " + PASS_MARK + "% or more to approve the unit for publishing."),
+      goButton("Start editing", buildRound)
+    );
+  }
+
+  /* ---------- Round 1 ---------- */
+  function buildRound() {
+    round = 1; status();
+    heading("Build the unit");
+    page.append(el("p", "", "Tap the parts in the order they should appear in the unit."));
+    const outline = el("ol", "outline"), slots = UNIT_ORDER.map((_, i) => {
+      const li = el("li"), name = el("div");
+      li.append(el("span", "", i + 1), name);
+      outline.append(li);
+      return name;
+    });
+    const options = el("div", "options two parts"), box = feedbackBox();
+    let at = 0, missed = false;
+    shuffle(UNIT_ORDER).forEach(part => {
+      const b = el("button", "", part);
+      b.type = "button";
+      b.addEventListener("click", () => {
+        options.querySelectorAll(".oops").forEach(x => x.classList.remove("oops"));
+        if (part !== UNIT_ORDER[at]) {
+          if (!missed) mistakes.push("Unit order: " + UNIT_ORDER[at] + (at ? " comes after " + UNIT_ORDER[at - 1] + "." : " comes first."));
+          missed = true;
+          b.classList.add("oops");
+          tell(box, false, part + " does not go in position " + (at + 1) + ". Try another part.");
+          return;
+        }
+        slots[at].textContent = part;
+        b.disabled = true;
+        if (!missed) points++;
+        missed = false;
+        at++;
+        status();
+        tell(box, true, part + " is in place.");
+        if (at === UNIT_ORDER.length) {
+          options.remove();
+          const next = goButton("Go to round 2", verbRound);
+          page.append(next);
+          next.focus();
+        }
+      });
+      options.append(b);
+    });
+    page.append(outline, options, box);
+  }
+
+  /* ---------- Shared question runner for rounds 2 to 4 ---------- */
+  function runQuestions(o) {
+    round = o.round; status();
+    const items = shuffle(o.items);
+    let at = 0;
+    (function show() {
+      const q = o.make(items[at]);
+      heading(o.title);
+      page.append(el("p", "", o.intro), el("div", "count", (at + 1) + " of " + items.length), el("div", "item", q.text));
+      const options = el("div", "options" + (o.two ? " two" : "")), box = feedbackBox();
+      q.options.forEach(text => {
+        const b = el("button", "", text);
+        b.type = "button";
+        b.addEventListener("click", () => {
+          const good = text === q.answer;
+          options.querySelectorAll("button").forEach(x => {
+            x.disabled = true;
+            if (x.textContent === q.answer) x.classList.add("right");
+          });
+          if (good) points++;
+          else { b.classList.add("wrong"); mistakes.push(q.review); }
+          status();
+          tell(box, good, q.why);
+          const last = ++at === items.length;
+          const next = goButton(last ? o.nextLabel : "Next", last ? o.next : show);
+          page.append(next);
+          next.focus();
+        });
+        options.append(b);
+      });
+      page.append(options, box);
+    })();
+  }
+
+  const levelName = n => "Level " + n + " (" + LEVELS[n] + ")";
+  const verbRound = () => runQuestions({
+    round: 2, title: "Check the verbs", two: true,
+    intro: "Each module has a Bloom's Taxonomy ceiling. Accept a verb at or below the ceiling, and send back any verb above it.",
+    items: VERBS, nextLabel: "Go to round 3", next: lineRound,
+    make: v => {
+      const ok = v.level <= v.ceiling;
+      const why = v.verb + " is " + levelName(v.level) + ", " + (ok ? "within" : "above") + " the " + levelName(v.ceiling) + " ceiling.";
+      return { text: "Ceiling: " + levelName(v.ceiling) + ". Verb used: " + v.verb, options: ["Accept", "Send back"], answer: ok ? "Accept" : "Send back", why, review: why };
+    }
+  });
+  const lineRound = () => runQuestions({
+    round: 3, title: "Rewrite the line",
+    intro: "Choose the version that works best for a learner studying alone.",
+    items: LINES, nextLabel: "Go to round 4", next: placeRound,
+    make: l => ({ text: l.draft, options: shuffle(l.options), answer: l.options[0], why: l.why, review: "Better line: \u201C" + l.options[0] + "\u201D " + l.why })
+  });
+  const placeRound = () => runQuestions({
+    round: 4, title: "Place the extract", two: true,
+    intro: "Decide which part of the unit each extract belongs to.",
+    items: EXTRACTS, nextLabel: "See the result", next: finish,
+    make: x => ({ text: x.text, options: PLACES, answer: x.place, why: x.why, review: x.place + ": \u201C" + x.text + "\u201D " + x.why })
+  });
+
+  /* ---------- Result ---------- */
+  function finish() {
+    round = 5; status();
+    const percent = Math.round(points / TOTAL * 100), pass = percent >= PASS_MARK;
+    heading("You scored " + percent + "%");
+    page.append(
+      el("div", "stamp" + (pass ? "" : " redo"), pass ? "Approved to publish" : "Needs revision"),
+      el("p", "", points + " of " + TOTAL + " correct on the first try. " + (pass ? "The unit is ready for learners." : "You need " + PASS_MARK + "% to publish. Look at the notes, and try again."))
+    );
+    if (mistakes.length) {
+      page.append(el("p", "", "Editor's notes on what you missed:"));
+      const ul = el("ul", "review");
+      mistakes.forEach(m => ul.append(el("li", "", m)));
+      page.append(ul);
+    }
+    page.append(goButton("Play again", start));
+  }
+
+  $("sdTitle").textContent = TITLE;
+  start();
+})();
+</script>
